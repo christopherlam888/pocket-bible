@@ -2,24 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { BOOK_ORDER, loadBook } from "@/lib/books";
-import { loadFootnotes, runs, roman, CATEGORY_SYMBOL, type Footnote } from "@/lib/footnotes";
+import { loadFootnotes, numberFootnotes, notesForChapter, runs, CATEGORY_SYMBOL, type NumberedFootnote } from "@/lib/footnotes";
 import FootnoteRun from "@/components/FootnoteRun";
 
 interface Props {
   params: { book: string; chapter: string };
 }
-
-// (Book Chapter, Verse) references inside footnotes become links when the
-// book is one of the five in this site.
-const SITE_BOOKS: Record<string, string> = {
-  matt: "matthew",
-  matthew: "matthew",
-  mark: "mark",
-  luke: "luke",
-  lucas: "luke",
-  john: "john",
-  acts: "acts",
-};
 
 export function generateStaticParams() {
   const out: { book: string; chapter: string }[] = [];
@@ -61,33 +49,15 @@ export default function ChapterPage({ params }: Props) {
   const hit = find(params);
   if (!hit) notFound();
   const { book, chapter } = hit;
-  const notes = loadFootnotes(book.book).filter((n) => n.chapter === chapter.n);
+  // numbering runs through the whole book; pick this chapter's notes
+  const notes = notesForChapter(numberFootnotes(loadFootnotes(book.book)), chapter.n);
 
-  // number notes in verse order, and remember the anchor positions per verse
   const marks = new Map<number, Mark[]>();
   notes.forEach((n) => {
     const arr = marks.get(n.verse) ?? [];
-    arr.push({ wordNo: n.wordNo, category: n.category, number: 0 });
+    arr.push({ wordNo: n.wordNo, category: n.category, number: n.number });
     marks.set(n.verse, arr);
   });
-
-  const perVerse = new Map<number, Footnote[]>();
-  notes.forEach((n) => {
-    const arr = perVerse.get(n.verse) ?? [];
-    arr.push(n);
-    perVerse.set(n.verse, arr);
-  });
-
-  // stable numbers across both categories: spiritual file first, then doctrinal,
-  // for entries not already numbered; displayed in verse order below.
-  const ordered = [...notes].sort((a, b) => a.verse - b.verse || a.wordNo - b.wordNo);
-  ordered.forEach((n) => {
-    const mark = marks.get(n.verse)!.find((m) => m.wordNo === n.wordNo);
-    if (mark) mark.number = ordered.indexOf(n) + 1;
-  });
-
-  const allMarks: [number, Mark][] = [];
-  marks.forEach((arr, verse) => arr.forEach((m) => allMarks.push([verse, m])));
 
   return (
     <>
@@ -118,26 +88,28 @@ export default function ChapterPage({ params }: Props) {
 
       <section className="notes" aria-label="Footnotes">
         <h2>Footnotes</h2>
-        {ordered.map((n, i) => (
-          <p key={`${n.verse}-${n.wordNo}-${n.category}`} className={`note ${n.category}`}>
+        {notes.map((n) => (
+          <p key={`${n.verse}-${n.wordNo}-${n.category}`} id={`fn-${n.number}`} className={`note ${n.category}`}>
             <span className="num">
-              <a id={`fn-${i + 1}`} href={`#fnref-${i + 1}`} className="fn-target" />
-              {roman(i + 1)}
-              <span className="sym" style={{ marginLeft: "0.25em", color: "inherit" }}>
-                {CATEGORY_SYMBOL[n.category]}
-              </span>
+              <span className="sym">{CATEGORY_SYMBOL[n.category]}</span>
+              {n.number}
             </span>
             <span className="body">
-              <VerseRef verse={n.verse} />{" "}
               <FootnoteRun runs={runs(n.text)} />
             </span>
+            <a
+              href={`#fnref-${n.number}`}
+              className="backref"
+              aria-label={`Back to footnote ${n.number} in the text`}
+              title="Back to text"
+            >
+              ↩
+            </a>
           </p>
         ))}
       </section>
 
-      {allMarks.length === 0 ? null : (
-        <FootnoteMarkLegend />
-      )}
+      {notes.length === 0 ? null : <FootnoteMarkLegend />}
     </>
   );
 }
@@ -197,10 +169,11 @@ function VerseText({
             id={`fnref-${m.number}`}
             href={`#fn-${m.number}`}
             className={`fn-link ${m.category}`}
-            aria-label={`Footnote ${roman(m.number)} on word ${pos}`}
+            aria-label={`Footnote ${m.number} on word ${pos}`}
+            title={`Footnote ${m.number}`}
           >
             <span className="sym">{CATEGORY_SYMBOL[m.category]}</span>
-            {roman(m.number)}
+            {m.number}
           </a>
         ))}{" "}
       </span>
@@ -212,10 +185,6 @@ function VerseText({
       <span className="vn">{verse}</span> {parts}
     </p>
   );
-}
-
-function VerseRef({ verse }: { verse: number }) {
-  return <span className="src">{verse}:</span>;
 }
 
 function FootnoteMarkLegend() {

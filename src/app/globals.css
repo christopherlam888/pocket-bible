@@ -258,6 +258,7 @@ html.dark .theme-toggle .moon {
   border-radius: 3px;
   text-decoration: none;
   white-space: nowrap;
+  scroll-margin-top: 4rem;
 }
 .fn-link .sym {
   font-size: 0.75em;
@@ -271,7 +272,7 @@ html.dark .theme-toggle .moon {
 .fn-link:hover {
   text-decoration: underline;
 }
-.fn-link.flash {
+.fn-link:target {
   animation: fnflash 1.2s ease-out;
 }
 
@@ -284,10 +285,6 @@ html.dark .theme-toggle .moon {
   100% {
     background: transparent;
   }
-}
-
-.fn-target:target {
-  animation: fnflash 1.2s ease-out;
 }
 
 /* footnote list under the chapter */
@@ -315,6 +312,11 @@ html.dark .theme-toggle .moon {
   margin: 0 0 0.9rem;
   font-size: 0.95rem;
   line-height: 1.6;
+  scroll-margin-top: 4rem;
+}
+
+.note:target {
+  animation: fnflash 1.2s ease-out;
 }
 
 .note .num {
@@ -324,6 +326,10 @@ html.dark .theme-toggle .moon {
   font-family: system-ui, sans-serif;
   font-size: 0.85rem;
   color: var(--text);
+}
+
+.note .num .sym {
+  margin-right: 0.3em;
 }
 
 .note.spiritual .num {
@@ -337,12 +343,17 @@ html.dark .theme-toggle .moon {
   flex: 1;
 }
 
-.note .src {
-  color: var(--muted);
+.note .backref {
+  flex: none;
   font-family: system-ui, sans-serif;
-  font-size: 0.8rem;
-  margin-left: 0.3rem;
-  white-space: nowrap;
+  font-size: 0.85rem;
+  color: var(--muted);
+  padding: 0 0.15rem;
+  text-decoration: none;
+  user-select: none;
+}
+.note .backref:hover {
+  color: var(--accent-ink);
 }
 
 .note i {

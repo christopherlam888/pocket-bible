@@ -14,11 +14,8 @@ export interface Footnote {
   line: number;
 }
 
-export interface Anchor {
-  chapter: number;
-  verse: number;
-  wordNo: number;
-  category: Category;
+export interface NumberedFootnote extends Footnote {
+  number: number; // 1-based, one sequence through the whole book
 }
 
 // Split inline markdown into runs the chapter page can render:
@@ -38,21 +35,8 @@ export const CATEGORY_SYMBOL: Record<Category, string> = {
   doctrinal: "\u2727", // ✧ white four-pointed star
 };
 
-// Roman numerals keep footnotes in a shape distinct from verse numbers.
-const ROMAN: string[] = [
-  "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x",
-  "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii", "xix", "xx",
-];
-
-export function roman(n: number): string {
-  if (n >= 1 && n < ROMAN.length + 1) return ROMAN[n - 1];
-  return String(n);
-}
-
-function romanToNumber(s: string): number | null {
-  const i = ROMAN.indexOf(s);
-  return i === -1 ? null : i + 1;
-}
+// Footnote numbers are plain 1, 2, 3 — regular Arabic numerals, in the
+// marker and in the notes list alike.
 
 /**
  * Parse one footnote markdown file.
@@ -121,25 +105,23 @@ export function loadFootnotes(slug: BookSlug): Footnote[] {
   return [...spiritual, ...doctrinal];
 }
 
-// One numbering across both categories per book: markers follow file order,
-// interleaving whichever file comes first for the same anchor.
-export function assignNumbers(notes: Footnote[]): Map<Anchor, number> {
-  const numbers = new Map<Anchor, number>();
-  for (const note of notes) {
-    const key: Anchor = {
-      chapter: note.chapter,
-      verse: note.verse,
-      wordNo: note.wordNo,
-      category: note.category,
-    };
-    if (numbers.has(key)) continue; // first definition wins, duplicates reported at build
-    numbers.set(key, numbers.size + 1);
-  }
-  return numbers;
+// One continuous numbering per book, shared by both categories: notes are
+// ordered by reading position (chapter, then verse, then word), and within
+// the same word spiritual comes before doctrinal. Each note keeps its number
+// across every chapter of that book.
+export function numberFootnotes(notes: Footnote[]): NumberedFootnote[] {
+  const ordered = [...notes].sort((a, b) => {
+    if (a.chapter !== b.chapter) return a.chapter - b.chapter;
+    if (a.verse !== b.verse) return a.verse - b.verse;
+    if (a.wordNo !== b.wordNo) return a.wordNo - b.wordNo;
+    if (a.category !== b.category) return a.category === "spiritual" ? -1 : 1;
+    return 0;
+  });
+  return ordered.map((n, i) => ({ ...n, number: i + 1 }));
 }
 
-export function notesForChapter(notes: Footnote[], chapter: number): Footnote[] {
-  return notes.filter((n) => n.chapter === chapter);
+export function notesForChapter(notes: NumberedFootnote[], chapter: number): NumberedFootnote[] {
+  return notes.filter((n) => n.chapter === chapter).sort((a, b) => a.number - b.number);
 }
 
 /** Split inline markdown (italics + scripture refs) into renderable runs. */
